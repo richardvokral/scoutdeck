@@ -30,7 +30,7 @@ type autoDockInput struct {
 	Percent     int
 	ChargeState int // 0 charging, 1 on battery, 2 full, 3 unknown
 	BatteryAt   time.Time
-	CanDock     bool // connected, with SSH charging checks
+	CanDock     bool // connected
 	Docking     bool // a docking operation is running
 	Driving     bool // someone is driving or holding stop
 	Now         time.Time
@@ -156,7 +156,7 @@ func (a *application) watchAutoDock(ctx context.Context) {
 		ctrl := a.control.Snapshot()
 		in := autoDockInput{
 			Enabled: cfg.Enabled, Threshold: cfg.Threshold, Percent: pct, ChargeState: charge, BatteryAt: at,
-			CanDock: a.ready.Load() && a.audio != nil, Docking: a.dockingActive(),
+			CanDock: a.ready.Load(), Docking: a.dockingActive(),
 			Driving: ctrl.Owner == "manual" || ctrl.Owner == "manual-stop" || ctrl.Owner == "agent",
 			Now:     time.Now(),
 		}

@@ -62,10 +62,6 @@ func (a *application) toggleVoice() {
 		a.notices.add("Voice needs the local API (started with -api off?)", noticeBad)
 		return
 	}
-	if a.audio == nil {
-		a.notices.add("Voice needs SSH for the robot's speaker", noticeBad)
-		return
-	}
 	path, err := voiceBinary()
 	if err != nil {
 		a.notices.add(err.Error(), noticeBad)

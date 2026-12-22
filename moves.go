@@ -664,8 +664,8 @@ func (a *application) originAtDock() bool {
 
 // needsApproach reports whether assisted docking should drive first.
 func (a *application) needsApproach() bool {
-	if !a.originAtDock() || !a.sensors.tracker.OdometryValid() || a.audio == nil {
-		return false // docking itself needs SSH; don't drive first and then fail
+	if !a.originAtDock() || !a.sensors.tracker.OdometryValid() {
+		return false
 	}
 	// Already on the dock: docking only has to confirm charging.
 	batteryMu.RLock()

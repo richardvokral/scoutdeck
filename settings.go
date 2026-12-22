@@ -17,7 +17,7 @@ import (
 )
 
 var flagHost = flag.String("host", "", "robot hostname or IP; saved for next time (ROS on :11311, SSH as root@host)")
-var flagNoSSH = flag.Bool("no-ssh", false, "disable SSH (speaker playback and verified docking)")
+var flagNoSSH = flag.Bool("no-ssh", false, "disable SSH; docking and the speaker then work over ROS, but Wi-Fi setup, resets, health details and clip downloads need SSH")
 
 // settings holds non-secret device details. Credentials stay in the user's SSH
 // agent and keys; nothing here grants access to the robot.

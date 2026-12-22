@@ -173,7 +173,7 @@ func (a *API) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /v1/power", func(w http.ResponseWriter, r *http.Request) {
 		if a.Power == nil {
-			fail(w, 503, fmt.Errorf("live charging checks require -ssh"))
+			fail(w, 503, fmt.Errorf("charging checks are not configured"))
 			return
 		}
 		p, err := a.Power(r.Context())
@@ -237,7 +237,7 @@ func (a *API) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /v1/speaker.wav", func(w http.ResponseWriter, r *http.Request) {
 		if a.Play == nil {
-			fail(w, 503, fmt.Errorf("SSH audio is not configured"))
+			fail(w, 503, fmt.Errorf("the speaker is not configured"))
 			return
 		}
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1000000))

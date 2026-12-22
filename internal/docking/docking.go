@@ -38,6 +38,9 @@ type Hooks struct {
 	Start    func(context.Context) error
 	Cancel   func(context.Context) error
 	Probe    func(context.Context) (Power, error)
+	// ProbeLag is how long Probe may keep reporting the state before a docking
+	// that the firmware called a success; 0 when it reads the state live.
+	ProbeLag time.Duration
 }
 
 type Manager struct {
@@ -52,6 +55,8 @@ type Manager struct {
 	// firmwareActive is set once the firmware reports a working phase in this
 	// operation, so an idle report left over from before the start is ignored.
 	firmwareActive bool
+	// firmwareDocked is set while the firmware's last working phase is success.
+	firmwareDocked bool
 	interval       time.Duration
 }
 
@@ -93,6 +98,7 @@ func (m *Manager) Phase(phase int32) {
 	if name, ok := map[int32]string{1: "searching", 2: "aligning", 3: "reversing", phaseSuccess: "verifying", 8: "searching"}[phase]; ok {
 		m.op.State = name
 		m.firmwareActive = true
+		m.firmwareDocked = phase == phaseSuccess
 	}
 }
 
@@ -131,14 +137,14 @@ func (m *Manager) Start(timeout time.Duration) (Operation, error) {
 		return m.op, fmt.Errorf("docking already active; poll or cancel it")
 	}
 	if m.hooks.Probe == nil {
-		return m.op, fmt.Errorf("docking requires -ssh for live charging verification")
+		return m.op, fmt.Errorf("docking requires a charging check")
 	}
 	now := time.Now()
 	ctx, cancel := context.WithTimeout(m.parent, timeout)
 	m.cancel = cancel
 	m.done = make(chan struct{})
 	m.phaseAt = time.Time{}
-	m.firmwareActive = false
+	m.firmwareActive, m.firmwareDocked = false, false
 	state := "starting"
 	if approaching {
 		state = "approaching"
@@ -319,11 +325,15 @@ func (m *Manager) run(ctx context.Context, done chan struct{}, approaching bool)
 			phase := m.op.FirmwarePhase
 			phaseAt := m.phaseAt
 			active := m.firmwareActive
+			grace := 5 * m.interval
+			if m.firmwareDocked {
+				grace = max(grace, m.hooks.ProbeLag)
+			}
 			m.mu.Unlock()
 			// The firmware stopped without contact. Allow a few probes first: it
 			// can leave its routine just before the charging status flips.
 			stopped := phase == phaseFail || active && (phase == phaseInactive || phase == phaseCancel)
-			if stopped && !phaseAt.IsZero() && connectedCount == 0 && time.Since(phaseAt) >= 5*m.interval {
+			if stopped && !phaseAt.IsZero() && connectedCount == 0 && time.Since(phaseAt) >= grace {
 				detail = map[int32]string{
 					phaseFail:     "robot reported docking failure without external power",
 					phaseInactive: "robot stopped docking without external power",

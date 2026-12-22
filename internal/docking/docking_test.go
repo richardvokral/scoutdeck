@@ -345,3 +345,43 @@ func TestContextCancelAndTimeoutDuringPrepareAndProbe(t *testing.T) {
 		}
 	})
 }
+
+func TestLateProbeAfterFirmwareSuccess(t *testing.T) {
+	start := func(lag time.Duration) (*Manager, *atomic.Bool) {
+		m, starts, _, power := fixture(context.Background())
+		m.hooks.ProbeLag = lag
+		if _, err := m.Start(10 * time.Second); err != nil {
+			t.Fatal(err)
+		}
+		await(t, func() bool { return starts.Load() == 1 })
+		m.Phase(3)
+		return m, power
+	}
+	// The firmware docked and went idle; the charging report arrives later.
+	m, power := start(time.Minute)
+	m.Phase(4)
+	m.Phase(6)
+	time.Sleep(30 * time.Millisecond)
+	if !m.Active() {
+		t.Fatal("did not wait for the charging report:", m.Snapshot())
+	}
+	power.Store(true)
+	await(t, func() bool { return !m.Active() })
+	if op := m.Snapshot(); op.State != "charging" || !op.ChargingVerified {
+		t.Fatal(op)
+	}
+	// The wait is bounded, and only applies after a firmware success.
+	m, _ = start(50 * time.Millisecond)
+	m.Phase(4)
+	m.Phase(6)
+	await(t, func() bool { return !m.Active() })
+	if op := m.Snapshot(); op.State != "failed" || op.ChargingVerified {
+		t.Fatal(op)
+	}
+	m, _ = start(time.Minute)
+	m.Phase(6)
+	await(t, func() bool { return !m.Active() })
+	if op := m.Snapshot(); op.State != "failed" {
+		t.Fatal(op)
+	}
+}

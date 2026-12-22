@@ -9,8 +9,11 @@ python3 scripts/build.py --out dist           # builds dist/scoutdeck, dist/scou
 ./dist/scoutdeck -host 192.168.1.97 -headless # API only
 ```
 
-`-ssh` (default `root@<host>`) enables speaker playback, live power checks and
-verified docking. SSH uses the system's normal authentication; the app does not
+`-ssh` (default `root@<host>`) is used for speaker playback, live power checks
+and docking verification. With `-no-ssh` these go over ROS instead: power comes
+from the firmware's battery report (sent on every change of the charging state
+and repeated each minute) and speech is sent as AAC to the firmware's speaker
+node, which needs `ffmpeg`. SSH uses the system's normal authentication; the app does not
 read SSH key files. `ffmpeg` must be on PATH for H.264 video and WAV microphone
 recordings. JPEG, MJPEG and AAC streaming do not need it.
 
@@ -44,12 +47,12 @@ and `/v1/events` (with its snapshots) still answer.
 | GET | `/v1/autodock` | Auto-dock on low battery: `{"enabled":false,"threshold":20}` |
 | POST | `/v1/autodock` | JSON `{"enabled":true,"threshold":20}` (10–50); saved with the app settings |
 | GET | `/v1/microphone.pcm` | Continuous 16 kHz mono s16le PCM decoded from the robot microphone (needs `ffmpeg`) |
-| GET | `/v1/power` | Fresh SSH read of battery driver status; external power is true for Charging, Full or Not charging |
+| GET | `/v1/power` | Battery driver status, read over SSH; external power is true for Charging, Full or Not charging. With `-no-ssh`, the last battery report (at most 90 s old, see `observed_at`), or an error when the robot reports an unknown state |
 | GET | `/v1/screenshot.jpg` | Latest JPEG; HTTP 503 if unavailable or older than three seconds |
 | GET | `/v1/video.mjpeg` | Multipart MJPEG, up to 10 frames/sec; reconnect after a camera outage |
 | GET | `/v1/microphone.aac` | Live AAC/ADTS audio from `/CoreNode/aac`; close the HTTP request to stop |
 | GET | `/v1/microphone.wav?seconds=3` | Record 1–10 seconds from ROS AAC and convert locally to mono 16 kHz PCM WAV |
-| POST | `/v1/speaker.wav` | WAV bytes (`Content-Type: audio/wav`); PCM, mono, 16 kHz, 16-bit, at most 30 seconds; requires `-ssh` |
+| POST | `/v1/speaker.wav` | WAV bytes (`Content-Type: audio/wav`); PCM, mono, 16 kHz, 16-bit, at most 30 seconds |
 | POST | `/v1/shutdown` | Stop and close the controller |
 | POST | `/v1/move` | JSON `{"distance_m":0.5}` (forward +, back −) or `{"strafe_m":-0.2}` (left +), optional `"speed"`; at most 3 m. Blocks until done and returns `{"completed","achieved","stopped_by","feedback"}` |
 | POST | `/v1/turn` | JSON `{"degrees":90}` (left +, right −; at most 720), optional `"rate"` in rad/s; gyro closed loop, blocks until done |
@@ -70,7 +73,7 @@ and `/v1/events` (with its snapshots) still answer.
 | POST | `/v1/routes/{name}/run` | Starts a patrol (HTTP 202); `/v1/stop` cancels it |
 | POST/DELETE | `/v1/routes/{name}` | `{"every_minutes":120,"dock_after":true}` schedules it; DELETE removes it |
 | GET | `/v1/health` | Temperature, Wi-Fi signal, battery voltage and 24-hour history, storage, memory, firmware |
-| POST | `/v1/say` | `{"text":"Hello"}` speaks through the robot (macOS voice; needs SSH) |
+| POST | `/v1/say` | `{"text":"Hello"}` speaks through the robot (macOS voice) |
 
 JSON requests require `Content-Type: application/json`. Unknown fields, malformed
 JSON and invalid values are rejected. Service calls run independently from
@@ -191,7 +194,9 @@ docking and requires releasing controls before resuming.
 
 An HTTP 202 means the operation was accepted. Success requires two consecutive
 fresh reads of `/sys/class/power_supply/rk-bat/status` showing `Charging`,
-`Full` or `Not charging` (charger connected, battery not charging). A firmware success phase alone is insufficient. Starting while already
+`Full` or `Not charging` (charger connected, battery not charging). With
+`-no-ssh` it requires the firmware's battery report to show charging or full,
+and waits up to 65 seconds for that report after a firmware success. A firmware success phase alone is insufficient. Starting while already
 powered verifies charging without requesting movement. Battery percentages in
 `/v1/status` are latched ROS reports; their receipt time is not a fresh power
 measurement. Use `/v1/power` to check the current connection.

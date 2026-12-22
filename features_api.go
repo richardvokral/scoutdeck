@@ -383,9 +383,6 @@ func (a *application) Say(ctx context.Context, text string) error {
 	if text == "" || len(text) > 500 {
 		return fmt.Errorf("text must be 1-500 characters")
 	}
-	if a.audio == nil {
-		return fmt.Errorf("the robot's speaker needs SSH")
-	}
 	if runtime.GOOS != "darwin" {
 		return fmt.Errorf("speaking text uses the macOS voice and is not available on %s", runtime.GOOS)
 	}
@@ -407,5 +404,5 @@ func (a *application) Say(ctx context.Context, text string) error {
 	if err != nil {
 		return err
 	}
-	return a.audio.Play(ctx, wav)
+	return a.play(ctx, wav)
 }

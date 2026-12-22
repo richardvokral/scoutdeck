@@ -16,9 +16,10 @@ MCP server.
 - **Go 1.25+**
 - **Python 3** (for `scripts/build.py` and `scripts/package.py`)
 - **`ffmpeg`** on `PATH` (optional for JPEG/MJPEG/AAC; required for H.264 stream,
-  MP4 recording and WAV audio)
-- **SSH keys** for `root@<host>` (optional; enables speaker playback, live
-  battery/health reads, Wi-Fi management, robot clips and verified docking)
+  MP4 recording, WAV audio, and the speaker without SSH)
+- **SSH keys** for `root@<host>` (optional; enables live battery/health
+  reads, Wi-Fi management and robot clip downloads. Without them, start with
+  `-no-ssh`: docking and the speaker then work over ROS)
 - **macOS 26+ on Apple silicon** with Apple Intelligence enabled (optional, for
   `scoutdeck-voice`)
 
@@ -66,8 +67,8 @@ building without the macOS 26 SDK.
   (`/v1/move`), gyro turns (`/v1/turn`), and forward ToF obstacle slowdown/stop
   (always on for moves, patrols and agents; toggleable for manual driving).
 - **Assisted & verified docking:** Moves into view in front of the dock when
-  mapped, runs firmware QR docking, and verifies charging over SSH (optional
-  low-battery auto-dock).
+  mapped, runs firmware QR docking, and verifies charging over SSH or ROS
+  (optional low-battery auto-dock).
 - **Guard mode & patrols:** Motion and on-robot people/pet alerts with
   snapshots (and optional macOS notifications), plus recorded/scheduled patrol
   routes that return to dock.

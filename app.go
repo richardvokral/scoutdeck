@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -48,6 +49,7 @@ type application struct {
 	serviceMu    sync.Mutex
 	pub          *goroslib.Publisher
 	cancelDetect *goroslib.Publisher
+	speakerPubs  []*goroslib.Publisher
 	dockMu       sync.RWMutex
 	dock         *docking.Manager
 	opMu         sync.Mutex
@@ -60,6 +62,7 @@ type application struct {
 	connCancel context.CancelFunc
 	lostOnce   *sync.Once
 	audio      *agent.SSHAudio
+	rosSpeaker *agent.ROSSpeaker // used when audio is nil
 	subs       []*goroslib.Subscriber
 	server     *http.Server
 	done       chan struct{} // closed when the velocity loop exits
@@ -374,9 +377,14 @@ func (a *application) connect(t target) error {
 		Approach:       a.approachDock,
 		Start:          scoutGoHome,
 		Cancel:         a.cancelDockNative,
+		Probe:          a.power,
 	}
-	if a.audio != nil {
-		hooks.Probe = a.audio.Power
+	if a.audio == nil {
+		hooks.ProbeLag = batteryReportEvery + 5*time.Second
+		if err := a.openROSSpeaker(node); err != nil {
+			log.Printf("robot speaker unavailable: %v", err)
+			a.closeROSSpeaker()
+		}
 	}
 	a.setDockManager(docking.New(connCtx, hooks))
 	if *flagStream == "h264" {
@@ -495,18 +503,8 @@ func (a *application) startAPI() error {
 		return d.WhileIdle(func() error { return a.control.Drive(m, ttl, time.Now()) })
 	}
 	api.Record = (&agent.Microphone{Media: media}).Record
-	api.Play = func(ctx context.Context, wav []byte) error {
-		if a.audio == nil {
-			return fmt.Errorf("SSH audio is not configured")
-		}
-		return a.audio.Play(ctx, wav)
-	}
-	api.Power = func(ctx context.Context) (any, error) {
-		if a.audio == nil {
-			return nil, fmt.Errorf("live charging checks require SSH")
-		}
-		return a.audio.Power(ctx)
-	}
+	api.Play = a.play
+	api.Power = func(ctx context.Context) (any, error) { return a.power(ctx) }
 	api.AutoDock = func() any { return a.autoDockSettings() }
 	api.SetAutoDock = func(enabled bool, threshold int) (any, error) {
 		s := AutoDockSettings{Enabled: enabled, Threshold: threshold}
@@ -610,6 +608,7 @@ func (a *application) disconnect() error {
 	if cancelDetect != nil {
 		_ = cancelDetect.Close()
 	}
+	a.closeROSSpeaker()
 	nodeMu.Lock()
 	node := n
 	n = nil
@@ -760,8 +759,8 @@ func (a *application) status() any {
 		"sensors":   a.sensorStatus(now),
 		"activity":  a.act.snapshot(a.sensors.tracker.Pose()),
 		"recording": a.rec.status(), "guard": guard, "route_recording": routeRec, "detections": detections,
-		"capabilities": map[string]any{"drive": true, "move": true, "turn": true, "screenshot": true, "video": "mjpeg", "microphone": "aac", "ssh_audio": *flagSSH != "", "light": true, "dock": *flagSSH != "",
-			"record": true, "routes": true, "guard": true, "camera_settings": true, "say": *flagSSH != ""},
+		"capabilities": map[string]any{"drive": true, "move": true, "turn": true, "screenshot": true, "video": "mjpeg", "microphone": "aac", "ssh_audio": *flagSSH != "", "speaker": true, "light": true, "dock": true,
+			"record": true, "routes": true, "guard": true, "camera_settings": true, "say": runtime.GOOS == "darwin"},
 		"limits": map[string]any{"linear_x": .2, "linear_y": .3, "angular_z": 1.8, "max_ttl_ms": 500, "move_m": motion.MaxDistance, "turn_deg": 720}}
 }
 
@@ -853,7 +852,7 @@ func (a *application) watchDockOrigin(ctx context.Context) {
 			// after someone drove or pressed Stop during the attempt.
 			firmware := op.State == "timed_out" || op.FirmwarePhase == 5 || op.FirmwarePhase == 6 || crashed == op.ID
 			human := time.Unix(0, a.humanAt.Load()).After(op.StartedAt)
-			if !retried && firmware && !human && a.audio != nil {
+			if !retried && firmware && !human {
 				retried = true
 				a.notices.add("Docking failed - searching for the dock again", noticeInfo)
 				go func(failedAt time.Time) {

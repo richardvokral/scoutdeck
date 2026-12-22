@@ -577,7 +577,7 @@ func (h *hud) drawDock(screen *ebiten.Image, op docking.Operation, w float64, no
 	case op.Error != "":
 		line, lineCol = op.Error, colBad
 	case op.State == "charging":
-		line, lineCol = "Docked and charging (verified over SSH)", colGood
+		line, lineCol = "Docked and charging", colGood
 	case op.Active:
 		line = "X or Xbox B cancels"
 		if op.Power.Status != "" {
@@ -713,7 +713,7 @@ func (h *hud) drawConnect(screen *ebiten.Image, g *Game, w float64) {
 	}
 	sshNote := "SSH as root@" + host + " with your SSH keys · saved for next time"
 	if *flagNoSSH {
-		sshNote = "SSH disabled (-no-ssh) · docking and speaker unavailable"
+		sshNote = "SSH disabled (-no-ssh) · docking and speaker work over ROS"
 	}
 	cy = fy + 90
 	h.text(screen, h.fit(sshNote, 17, false, pw-80), 17, false, x+40, cy, colDim, text.AlignStart)

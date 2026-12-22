@@ -146,6 +146,19 @@ func (p *Publisher) Close() error {
 	return nil
 }
 
+// SubscriberCount returns the number of subscribers currently connected.
+func (p *Publisher) SubscriberCount() int {
+	var info [][]interface{}
+	done := make(chan struct{})
+	select {
+	case p.getBusInfo <- getBusInfoSubReq{&info, done}:
+		<-done
+		return len(info)
+	case <-p.ctx.Done():
+		return 0
+	}
+}
+
 func (p *Publisher) run() {
 	defer close(p.done)
 

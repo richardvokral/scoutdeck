@@ -93,7 +93,7 @@ var menuItems = []struct {
 	miHealth:     {"Robot health", "Battery history, temperature, Wi-Fi signal, storage", false},
 	miObstacle:   {"Obstacle guard", "", false}, // detail is drawn from the current setting
 	miAutoDock:   {"Auto-dock on low battery", "", false},
-	miVoice:      {"Voice assistant", "Say \"Scout, ...\" - Apple's on-device model, offline (V)", true},
+	miVoice:      {"Voice assistant", "Say \"Scout, ...\" - Apple's on-device model, offline (V)", false},
 	miPhone:      {"Phone & tablet", "Drive from iPhone, iPad or a browser over Tailscale", false},
 	miWiFi:       {"Wi-Fi network", "Scan for networks and move the robot to one", true},
 	miReset:      {"Reset settings", "Firmware reset: Wi-Fi, cloud link, maps, recordings. Keeps SSH.", true},
