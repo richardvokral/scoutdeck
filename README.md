@@ -37,6 +37,10 @@ py scripts\build.py --out dist
 .\dist\scoutdeck.exe -host 192.168.1.97
 ```
 
+Every push also builds and tests on Windows in GitHub Actions (**Windows build**
+workflow). Open a finished run and download the `scoutdeck-windows-amd64`
+artifact instead of building locally (needs a GitHub sign-in; kept for 90 days).
+
 To build a release bundle (`dist/ScoutDeck.app` on macOS and `dist/scoutdeck-<os>-<arch>.zip`):
 
 ```sh
